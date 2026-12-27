@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Posição compartilhada — Locfamily</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#eef7f4;color:#12332b;margin:0;padding:16px}
+.card{max-width:640px;margin:12px auto;background:#fff;border-radius:24px;padding:22px;box-shadow:0 8px 30px rgba(0,0,0,.08)}
+h1{margin:0 0 4px;font-size:24px}
+#status{color:#4b6660;line-height:1.5}
+#map{height:380px;border-radius:18px;margin:14px 0;background:#dcebe5}
+a.btn{display:block;background:#0e7c66;color:#fff;text-decoration:none;font-weight:700;border-radius:16px;padding:15px;margin:12px 0;text-align:center}
+.small{font-size:13px;color:#4b6660;line-height:1.5}
+</style>
+</head>
+<body>
+<div class="card">
+<h1>Locfamily</h1>
+<p id="status">Conectando para mostrar a posição compartilhada…</p>
+<div id="map"></div>
+<a class="btn" id="open" href="#" target="_blank" rel="noopener" style="display:none">Abrir no mapa</a>
+<p class="small">Este link é temporário e expira sozinho. A posição é decifrada só no seu navegador; quem compartilhou pode cancelar a qualquer momento.</p>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(function(){
+'use strict';
+var statusEl=document.getElementById('status');
+var openEl=document.getElementById('open');
+var params=new URLSearchParams(location.hash.replace(/^#/,''));
+var token=(params.get('t')||'').toUpperCase().replace(/\s+/g,'');
+var expires=parseInt(params.get('e')||'0',10);
+if(!token){statusEl.textContent='Link incompleto. Peça um link novo para quem compartilhou.';return;}
+if(expires&&Date.now()>expires){statusEl.textContent='Este link já expirou. Peça um link novo para quem compartilhou.';return;}
+
+var map=null,marker=null,circle=null;
+if(window.L){
+  map=L.map('map').setView([-14.2,-51.9],4);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+}
+function showPosition(data){
+  var when=new Date(data.ts);
+  var left=expires?Math.max(0,Math.round((expires-Date.now())/60000)):0;
+  statusEl.textContent=(data.name||'Posição')+' • atualizado às '+
+    when.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+
+    (data.acc?' • precisão de ±'+Math.round(data.acc)+' m':'')+
+    (left?' • link vale por mais '+left+' min':'');
+  openEl.href='https://www.google.com/maps/search/?api=1&query='+data.lat+','+data.lon;
+  openEl.style.display='block';
+  if(map){
+    var latlng=[data.lat,data.lon];
+    if(!marker){marker=L.marker(latlng).addTo(map);map.setView(latlng,16);}
+    else marker.setLatLng(latlng);
+    if(data.acc){
+      if(!circle)circle=L.circle(latlng,{radius:data.acc,color:'#0e7c66',weight:1}).addTo(map);
+      else{circle.setLatLng(latlng);circle.setRadius(data.acc);}
+    }
+  }
+}
+
+// --- Criptografia igual à do aplicativo (PBKDF2 + AES-256-GCM) ---
+function b64ToBytes(b64){
+  var bin=atob(b64.trim()),out=new Uint8Array(bin.length);
+  for(var i=0;i<bin.length;i++)out[i]=bin.charCodeAt(i);
+  return out;
+}
+var keyPromise=(async function(){
+  var enc=new TextEncoder();
+  var saltFull=new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode('gps-familia-salt-v1')));
+  var base=await crypto.subtle.importKey('raw',enc.encode(token),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey(
+    {name:'PBKDF2',salt:saltFull.slice(0,16),iterations:120000,hash:'SHA-256'},
+    base,{name:'AES-GCM',length:256},false,['decrypt']);
+})();
+async function decryptPayload(text){
+  var all=b64ToBytes(text);
+  var key=await keyPromise;
+  var plain=await crypto.subtle.decrypt(
+    {name:'AES-GCM',iv:all.slice(0,12)},key,all.slice(12));
+  return JSON.parse(new TextDecoder().decode(plain));
+}
+async function topicFor(){
+  var enc=new TextEncoder();
+  var hash=new Uint8Array(await crypto.subtle.digest('SHA-256',
+    enc.encode('locfamily-temp-v1:'+token)));
+  var hex='';hash.forEach(function(b){hex+=b.toString(16).padStart(2,'0');});
+  return 'locfam/tmp/'+hex.substring(0,48);
+}
+
+// --- MQTT 3.1.1 mínimo sobre WebSocket (só assinar um tópico) ---
+function encodeLength(len){
+  var out=[];
+  do{var b=len%128;len=Math.floor(len/128);if(len>0)b|=128;out.push(b);}while(len>0);
+  return out;
+}
+function encodeString(s){
+  var bytes=new TextEncoder().encode(s);
+  return [bytes.length>>8,bytes.length&255].concat(Array.from(bytes));
+}
+function packet(type,body){
+  return new Uint8Array([type].concat(encodeLength(body.length),body));
+}
+function connectPacket(clientId){
+  var body=[0,4,77,81,84,84,4,2,0,60].concat(encodeString(clientId));
+  return packet(0x10,body);
+}
+function subscribePacket(topic){
+  var body=[0,1].concat(encodeString(topic),[1]);
+  return packet(0x82,body);
+}
+var brokers=[
+  'wss://broker.emqx.io:8084/mqtt',
+  'wss://broker.hivemq.com:8884/mqtt',
+  'wss://test.mosquitto.org:8081/mqtt'
+];
+var gotPosition=false;
+async function start(){
+  var topic=await topicFor();
+  brokers.forEach(function(url){
+    var ws;
+    try{ws=new WebSocket(url,'mqtt');}catch(e){return;}
+    ws.binaryType='arraybuffer';
+    var buffer=new Uint8Array(0);
+    var ping=null;
+    ws.onopen=function(){
+      ws.send(connectPacket('locfam-web-'+Math.random().toString(36).slice(2,10)));
+    };
+    ws.onmessage=function(event){
+      var chunk=new Uint8Array(event.data);
+      var merged=new Uint8Array(buffer.length+chunk.length);
+      merged.set(buffer);merged.set(chunk,buffer.length);
+      buffer=merged;
+      while(buffer.length>=2){
+        var multiplier=1,length=0,index=1,digit;
+        do{
+          if(index>=buffer.length)return;
+          digit=buffer[index++];
+          length+=(digit&127)*multiplier;
+          multiplier*=128;
+        }while(digit&128);
+        if(buffer.length<index+length)return;
+        var type=buffer[0]>>4,flags=buffer[0]&15;
+        var body=buffer.slice(index,index+length);
+        buffer=buffer.slice(index+length);
+        if(type===2){ // CONNACK
+          ws.send(subscribePacket(topic));
+          ping=setInterval(function(){
+            if(ws.readyState===1)ws.send(new Uint8Array([0xC0,0]));
+          },30000);
+        }else if(type===3){ // PUBLISH
+          var topicLen=(body[0]<<8)|body[1];
+          var offset=2+topicLen;
+          var qos=(flags>>1)&3;
+          var packetId=null;
+          if(qos>0){packetId=(body[offset]<<8)|body[offset+1];offset+=2;}
+          var payload=new TextDecoder().decode(body.slice(offset));
+          if(packetId!==null&&ws.readyState===1){
+            ws.send(packet(0x40,[packetId>>8,packetId&255]));
+          }
+          if(payload){
+            decryptPayload(payload).then(function(data){
+              if(data&&typeof data.lat==='number'){
+                gotPosition=true;showPosition(data);
+              }
+            }).catch(function(){});
+          }else if(gotPosition){
+            statusEl.textContent='O compartilhamento foi encerrado.';
+          }
+        }
+      }
+    };
+    ws.onclose=function(){if(ping)clearInterval(ping);};
+    ws.onerror=function(){try{ws.close();}catch(e){}};
+  });
+  setTimeout(function(){
+    if(!gotPosition){
+      statusEl.textContent='Ainda não recebi a posição. Confira se quem compartilhou está com o compartilhamento ligado e internet, e aguarde um pouco.';
+    }
+  },12000);
+  if(expires){
+    setTimeout(function(){
+      statusEl.textContent='Este link expirou. Peça um link novo para quem compartilhou.';
+    },Math.max(0,expires-Date.now()));
+  }
+}
+start();
+})();
+</script>
+</body>
+</html>

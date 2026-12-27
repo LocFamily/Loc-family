@@ -1,6 +1,6 @@
-versionCode=20
-versionName=2.4
+versionCode=21
+versionName=2.5
 apkUrl=https://raw.githubusercontent.com/LocFamily/Loc-family/main/Locfamily.apk.b64
 apkEncoding=base64
-sha256=88384c198dc24b08fea38ecd2b757a2ae55d8e36f3ee159c03c48e7e17d22408
-notes=Design moderno e nova aba Avisos com alertas, aprovações e notificações do aplicativo.
+sha256=25039d390ce55bb38d50559e873d25bdd71c6f6896bcbadee31313c7fac48aef
+notes=Utilidades do dia a dia: onde parei o carro, lembretes por lugar, fazer celular tocar, modo perdido, link temporário, calendário e lista de compras da família.
