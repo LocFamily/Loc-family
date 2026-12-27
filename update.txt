@@ -1,6 +1,6 @@
-versionCode=19
-versionName=2.3.1
+versionCode=20
+versionName=2.4
 apkUrl=https://raw.githubusercontent.com/LocFamily/Loc-family/main/Locfamily.apk.b64
 apkEncoding=base64
-sha256=04ffd757833135b28c27d27d4f743d3a91e524806b701bd31a9d3efda28d5308
-notes=Leitor de QR Code do convite dentro do aplicativo e convite compartilhado como link clicável.
+sha256=88384c198dc24b08fea38ecd2b757a2ae55d8e36f3ee159c03c48e7e17d22408
+notes=Design moderno e nova aba Avisos com alertas, aprovações e notificações do aplicativo.
