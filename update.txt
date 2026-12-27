@@ -1,6 +1,6 @@
-versionCode=18
-versionName=2.3
+versionCode=19
+versionName=2.3.1
 apkUrl=https://raw.githubusercontent.com/LocFamily/Loc-family/main/Locfamily.apk.b64
 apkEncoding=base64
-sha256=a1791defab4de74fd042da40d3479ce87a0d7ae117e931711860a6943d6665d0
-notes=Segurança: detecção de queda e acidente, SOS silencioso, check-in diário, relatório de direção e histórico de 30 dias com linha do tempo.
+sha256=04ffd757833135b28c27d27d4f743d3a91e524806b701bd31a9d3efda28d5308
+notes=Leitor de QR Code do convite dentro do aplicativo e convite compartilhado como link clicável.
