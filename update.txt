@@ -1,5 +1,6 @@
-versionCode=16
-versionName=2.2
-apkUrl=https://muse.ai/files/1068306446368449/1725121446013135/r2be6mo0zq4vv3k1w9fannq4/Locfamily-v2.2.apk
-sha256=cd4cb2e0e4e85e45d7897deab5a453144d555a5ee10c00a68aef764bda991a84
-notes=Checklist de instalação, diagnóstico, remover pessoa com troca de chave, notificações para pulseira e atualização automática.
+versionCode=17
+versionName=2.2.1
+apkUrl=https://raw.githubusercontent.com/LocFamily/Loc-family/main/Locfamily.apk.b64
+apkEncoding=base64
+sha256=ca862d4a385d80c1eadb62024401ab671a41498d740a7a2e9dcb603b72d6e198
+notes=Atualização automática ligada ao GitHub do Locfamily: com o interruptor ligado, as próximas versões chegam e instalam sozinhas.
