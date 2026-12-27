@@ -1,0 +1,5 @@
+versionCode=16
+versionName=2.2
+apkUrl=https://muse.ai/files/1068306446368449/1725121446013135/r2be6mo0zq4vv3k1w9fannq4/Locfamily-v2.2.apk
+sha256=cd4cb2e0e4e85e45d7897deab5a453144d555a5ee10c00a68aef764bda991a84
+notes=Checklist de instalação, diagnóstico, remover pessoa com troca de chave, notificações para pulseira e atualização automática.
