@@ -1,6 +1,6 @@
-versionCode=17
-versionName=2.2.1
+versionCode=18
+versionName=2.3
 apkUrl=https://raw.githubusercontent.com/LocFamily/Loc-family/main/Locfamily.apk.b64
 apkEncoding=base64
-sha256=ca862d4a385d80c1eadb62024401ab671a41498d740a7a2e9dcb603b72d6e198
-notes=Atualização automática ligada ao GitHub do Locfamily: com o interruptor ligado, as próximas versões chegam e instalam sozinhas.
+sha256=a1791defab4de74fd042da40d3479ce87a0d7ae117e931711860a6943d6665d0
+notes=Segurança: detecção de queda e acidente, SOS silencioso, check-in diário, relatório de direção e histórico de 30 dias com linha do tempo.
